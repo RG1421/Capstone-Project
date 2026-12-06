@@ -11,6 +11,9 @@ const SUPABASE_KEY = "sb_publishable_L28bqxBhitgAeQm66-IRBQ_wx-NljUK"; // HANYA 
 // Minggu 1 · Kenali jenis kunci API
 
 function jenisKunci(kunci) {
+  if (typeof kunci !== "string" || kunci.trim() === "") {
+    return "tidak dikenal";
+  }
   if (kunci.startsWith("sb_publishable_")) {
     return "publik";
   }
@@ -39,22 +42,41 @@ function jenisKunci(kunci) {
 
 // Minggu 2 · Susun alamat REST Supabase
 function alamatREST(urlProyek, tabel, filter) {
-  let url = urlProyek.replace(/\/+$/, "") + "/rest/v1/" + tabel + "?select=*";
+  const url =
+    urlProyek.replace(/\/+$/, "") + "/rest/v1/" + encodeURIComponent(tabel);
 
-  // Samakan filter menjadi array teks "kolom=eq.nilai"
-  var daftar = [];
+  const parameter = new URLSearchParams();
+  parameter.set("select", "*");
+
+  let daftar = [];
+
   if (typeof filter === "string") {
     daftar = [filter];
   } else if (Array.isArray(filter)) {
     daftar = filter;
   } else if (filter && typeof filter === "object") {
-    // Objek: { selesai: false, id: 7 } -> "selesai=eq.false", "id=eq.7"
     daftar = Object.keys(filter).map(function (kolom) {
-      var nilai = String(filter[kolom]);
-      if (!/^[a-z]+\./.test(nilai)) nilai = "eq." + nilai;
+      let nilai = String(filter[kolom]);
+
+      if (!/^[a-zA-Z]+\./.test(nilai)) {
+        nilai = "eq." + nilai;
+      }
+
       return kolom + "=" + nilai;
     });
   }
+
+  daftar.forEach(function (item) {
+    const posisi = item.indexOf("=");
+    if (posisi < 1) return;
+
+    const kolom = item.slice(0, posisi).trim();
+    const nilai = item.slice(posisi + 1).trim();
+
+    parameter.set(kolom, nilai);
+  });
+
+  return url + "?" + parameter.toString();
 }
 
 // Minggu 3 · Pesan untuk kode status HTTP
@@ -62,7 +84,10 @@ function pesanStatus(kode) {
   kode = Number(kode);
 
   if (kode === 0) return "Tidak ada koneksi internet";
-  if (kode >= 200 && kode < 300) return "Berhasil";
+  if (kode >= 200 && kode < 300) {
+    return "Berhasil";
+  }
+
   switch (kode) {
     case 400:
       return "Permintaan tidak valid";
@@ -81,7 +106,6 @@ function pesanStatus(kode) {
   if (kode >= 500 && kode < 600) return "Server sedang bermasalah";
 
   return "Terjadi kesalahan (kode " + kode + ")";
-  return "Berhasil"; // bedakan 2xx, 400, 401, 403, 404, 409, 429, 5xx, dan 0
 }
 
 // Minggu 4 · Periksa manifest PWA
@@ -119,8 +143,26 @@ function periksaManifest(manifest) {
 // Minggu 5 · Periksa isian daftar/masuk
 function validasiAkun(email, sandi) {
   const galat = [];
-  if (sandi.length < 6) galat.push("Kata sandi minimal 8 karakter");
-  return galat; // periksa juga format email serta huruf dan angka pada sandi
+  const polaEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!email || !polaEmail.test(String(email).trim())) {
+    galat.push("Format email tidak valid");
+  }
+
+  if (!sandi || !String(sandi).trim()) {
+    galat.push("Kata sandi wajib diisi");
+  }
+
+  return galat;
+}
+async function daftarAkun(klien, email, sandi) {
+  return await klien.auth.signUp({ email, password: sandi });
+}
+async function masukAkun(klien, email, sandi) {
+  return await klien.auth.signInWithPassword({ email, password: sandi });
+}
+async function keluarAkun(klien) {
+  return await klien.auth.signOut();
 }
 
 // Minggu 6 · Amankan teks sebelum ditampilkan
@@ -148,6 +190,7 @@ function bolehAkses(penggunaId, baris) {
   // 3. Baru bandingkan pemilik
   return baris.user_id === penggunaId;
 }
+
 
 // Minggu 8 · Strategi cache service worker
 function strategiCache(url, asal) {
