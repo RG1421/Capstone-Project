@@ -321,7 +321,47 @@ function bolehKirim(riwayat, sekarang) {
 
 // Minggu 14 · Periksa alamat terbit
 function periksaTerbit(url) {
-  return []; // HTTPS, bukan alamat lokal, dan folder diakhiri "/"
+  const masalah = [];
+
+  try {
+    // Memeriksa apakah alamat URL valid
+    const alamat = new URL(url);
+
+    // 1. Memeriksa penggunaan HTTPS
+    if (alamat.protocol !== "https:") {
+      masalah.push("Gunakan HTTPS");
+    }
+
+    // 2. Memeriksa apakah alamat menggunakan localhost
+    const hostname = alamat.hostname.toLowerCase();
+
+    if (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1"
+    ) {
+      masalah.push(
+        "Alamat lokal tidak bisa dibuka orang lain"
+      );
+    }
+
+    // 3. Memeriksa apakah alamat folder diakhiri /
+    const path = alamat.pathname;
+
+    if (
+      !path.endsWith("/") &&
+      !path.endsWith(".html") &&
+      !path.endsWith(".htm")
+    ) {
+      masalah.push("Akhiri alamat folder dengan /");
+    }
+
+  } catch (error) {
+    // Jika alamat bukan URL yang valid
+    masalah.push("Alamat tidak valid");
+  }
+
+  return masalah;
 }
 
 // Minggu 15 · Siap rilis?
